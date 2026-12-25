@@ -6,6 +6,10 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	"routes": [
+		{ "pattern": "ptoinfodaily.com", "custom_domain": true },
+		{ "pattern": "www.ptoinfodaily.com", "custom_domain": true }
+	],
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS"
