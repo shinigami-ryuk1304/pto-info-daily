@@ -1,5 +1,7 @@
 
-const ITERATIONS = 600_000;
+// Cloudflare Workers refuses PBKDF2 above 100,000 iterations, so this is
+// the highest count that works on the live site.
+const ITERATIONS = 100_000;
 const SALT_LENGTH = 16;
 const KEY_LENGTH = 256;
 
