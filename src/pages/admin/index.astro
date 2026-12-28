@@ -477,6 +477,15 @@ const reviewNames: Record<string, string> = {
                       <div class="article-actions">
                         <a
                           class="action-button"
+                          href={`/admin/preview/${encodeURIComponent(article.id)}/`}
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          Preview
+                        </a>
+
+                        <a
+                          class="action-button"
                           href={`/writers/dashboard/?edit=${encodeURIComponent(article.id)}`}
                         >
                           Edit

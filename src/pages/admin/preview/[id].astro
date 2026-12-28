@@ -1,0 +1,143 @@
+---
+// Private preview: shows any article exactly as readers will see it,
+// before it is published. Admins and editors can preview every article;
+// writers only their own. Never cached and never indexed.
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import SiteHeader from "../../../components/SiteHeader.astro";
+import SiteFooter from "../../../components/SiteFooter.astro";
+import ArticleView from "../../../components/ArticleView.astro";
+import { getArticleForPreview } from "../../../lib/public-articles";
+import { env } from "cloudflare:workers";
+
+export const prerender = false;
+
+const session = Astro.session;
+const viewerId = session ? await session.get("authorId") : undefined;
+
+if (typeof viewerId !== "string" || !viewerId) {
+  return Astro.redirect("/writers/login/", 303);
+}
+
+const viewer = await env.DB
+  .prepare(`SELECT id, role, active FROM authors WHERE id = ? LIMIT 1`)
+  .bind(viewerId)
+  .first<{ id: string; role: string; active: number }>();
+
+if (!viewer || viewer.active !== 1) {
+  await session?.destroy();
+  return Astro.redirect("/writers/login/", 303);
+}
+
+const preview = await getArticleForPreview(Astro.params.id);
+const canSee =
+  preview &&
+  (viewer.role === "admin" ||
+    viewer.role === "editor" ||
+    preview.authorId === viewer.id);
+
+if (!preview || !canSee) {
+  return Astro.rewrite("/404");
+}
+
+const { article, status, reviewStatus } = preview;
+
+const reviewNames: Record<string, string> = {
+  draft: "Draft",
+  submitted: "Submitted for review",
+  changes_requested: "Changes requested",
+  approved: "Approved",
+};
+
+const isPublished = status === "published";
+const backHref = viewer.role === "admin" ? "/admin/" : "/writers/dashboard/";
+const editHref = `/writers/dashboard/?edit=${encodeURIComponent(Astro.params.id ?? "")}`;
+---
+
+<BaseLayout
+  title={`Preview: ${article.data.title} | PTO Info Daily`}
+  description={article.data.description}
+  noIndex={true}
+>
+  <div class="preview-bar" role="status">
+    <div class="preview-inner">
+      <p>
+        <strong>{isPublished ? "Live article" : "Preview — not published"}</strong>
+        <span class="preview-state">{reviewNames[reviewStatus] ?? "Draft"}</span>
+        {!isPublished && <span class="preview-note">Readers can't see this yet.</span>}
+      </p>
+      <nav>
+        {isPublished && <a href={`/news/${article.id}/`}>Open live page</a>}
+        <a href={editHref}>Edit</a>
+        <a href={backHref}>Back to dashboard</a>
+      </nav>
+    </div>
+  </div>
+
+  <SiteHeader />
+
+  <ArticleView article={article} />
+
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #fff4d6;
+    border-bottom: 2px solid #f0b429;
+    color: #5c3d00;
+    font-family: "Inter", Arial, sans-serif;
+    font-size: 14px;
+  }
+
+  .preview-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 10px 20px;
+  }
+
+  .preview-inner p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0;
+  }
+
+  .preview-state {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ffe29a;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .preview-inner nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .preview-inner nav a {
+    padding: 6px 12px;
+    border: 1px solid #d9a21b;
+    border-radius: 5px;
+    background: #fff;
+    color: #5c3d00;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .preview-inner nav a:hover {
+    background: #102a56;
+    border-color: #102a56;
+    color: #fff;
+  }
+</style>

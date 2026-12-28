@@ -279,3 +279,43 @@ export async function getPublishedArticleBySlug(
   const markdown = await getMarkdownArticles();
   return markdown.find((article) => article.id === slug) ?? null;
 }
+
+export type PreviewArticle = {
+  article: PublicArticle;
+  authorId: string | null;
+  status: string;
+  reviewStatus: string;
+};
+
+/**
+ * Any D1 article by its id, published or not, for the private preview
+ * page. Callers must check the viewer is allowed to see it first.
+ */
+export async function getArticleForPreview(
+  id: string | undefined,
+): Promise<PreviewArticle | null> {
+  if (!id || id.length > 200) return null;
+  const db = env.DB;
+  if (!db) return null;
+
+  const row = await db
+    .prepare(
+      `SELECT ${PUBLISHED_COLUMNS},
+              a.author_id, a.status, a.review_status
+       FROM articles a
+       LEFT JOIN authors au ON au.id = a.author_id
+       WHERE a.id = ?
+       LIMIT 1`,
+    )
+    .bind(id)
+    .first<PublishedRow & { author_id: string | null; status: string; review_status: string }>();
+
+  if (!row) return null;
+
+  return {
+    article: fromRow(row),
+    authorId: row.author_id,
+    status: row.status,
+    reviewStatus: row.review_status ?? "draft",
+  };
+}
